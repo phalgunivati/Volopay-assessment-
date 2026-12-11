@@ -1,0 +1,96 @@
+{
+  "greenhouse": [
+    {
+      "slug": "databricks",
+      "company": "Databricks"
+    },
+    {
+      "slug": "rubrik",
+      "company": "Rubrik"
+    },
+    {
+      "slug": "pubmatic",
+      "company": "PubMatic"
+    },
+    {
+      "slug": "druva",
+      "company": "Druva"
+    },
+    {
+      "slug": "razorpaysoftwareprivatelimited",
+      "company": "Razorpay"
+    },
+    {
+      "slug": "groww",
+      "company": "Groww"
+    },
+    {
+      "slug": "hackerrank",
+      "company": "HackerRank"
+    }
+  ],
+  "lever": [
+    {
+      "slug": "paytmpayments",
+      "company": "Paytm Payments"
+    },
+    {
+      "slug": "paytm",
+      "company": "Paytm"
+    },
+    {
+      "slug": "meesho",
+      "company": "Meesho"
+    },
+    {
+      "slug": "mindtickle",
+      "company": "Mindtickle"
+    }
+  ],
+  "smartrecruiters": [
+    {
+      "slug": "swiggy",
+      "company": "Swiggy"
+    },
+    {
+      "slug": "freshworks",
+      "company": "Freshworks"
+    },
+    {
+      "slug": "hackerrank",
+      "company": "HackerRank"
+    }
+  ],
+  "recruitee": [
+    {
+      "slug": "google",
+      "company": "Google"
+    }
+  ],
+  "workday": [
+    {
+      "slug": "citi.wd5/2",
+      "company": "Citi"
+    },
+    {
+      "slug": "nvidia.wd5/NVIDIAExternalCareerSite",
+      "company": "NVIDIA"
+    },
+    {
+      "slug": "salesforce.wd12/External_Career_Site",
+      "company": "Salesforce"
+    },
+    {
+      "slug": "adobe.wd5/external_experienced",
+      "company": "Adobe"
+    },
+    {
+      "slug": "mastercard.wd1/CorporateCareers",
+      "company": "Mastercard"
+    },
+    {
+      "slug": "intel.wd1/External",
+      "company": "Intel"
+    }
+  ]
+}

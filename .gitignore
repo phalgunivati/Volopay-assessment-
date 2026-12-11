@@ -1,0 +1,9 @@
+node_modules/
+ReferFlow/node_modules/
+ReferFlow/dist/
+.referflow/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*

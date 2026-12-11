@@ -1,0 +1,63 @@
+{
+  "name": "referflow",
+  "version": "0.1.0",
+  "description": "ReferFlow: a private, local-first job discovery and referral workflow built on OpenApply.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Noel Turlington",
+  "homepage": "https://noelturlington.xyz/openapply/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nturl/openapply.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nturl/openapply/issues"
+  },
+  "keywords": [
+    "mcp",
+    "job-search",
+    "claude-code",
+    "ai-agent",
+    "playwright"
+  ],
+  "bin": {
+    "referflow": "dist/cli.js",
+    "referflow-mcp": "dist/mcp.js"
+  },
+  "files": [
+    "dist",
+    "data",
+    "templates",
+    "ui",
+    "examples"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/chmod-bins.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "mcp": "tsx src/mcp.ts",
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "playwright": "^1.64.0",
+    "unpdf": "^1.8.1",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "body-parser": "^2.4.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.24",
+    "fast-uri": "^3.1.9",
+    "qs": "^6.17.1"
+  }
+}
