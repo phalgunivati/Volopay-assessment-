@@ -109,10 +109,10 @@ async function main() {
     }
     case "ui": {
       configureMarket();
-      const { startServer } = await import("./server/http.js");
-      const port = Number(rest[0]) || Number(process.env.OPENAPPLY_PORT) || 4646;
-      const s = await startServer(port);
-      console.log(`ReferFlow dashboard: ${s.url}  (Ctrl+C to stop)`);
+      const { resolveServerBind, startServer } = await import("./server/http.js");
+      const { port, host } = resolveServerBind(rest[0]);
+      const s = await startServer(port, { host });
+      console.log(`ReferFlow dashboard: ${s.url}${host !== "127.0.0.1" ? ` (listening on ${host}:${s.port})` : ""}  (Ctrl+C to stop)`);
       // Runs the three local discovery windows while the main dashboard stays open; previews on other ports leave it alone.
       const { autoSyncWanted, startAutoSync } = await import("./autosync.js");
       if (autoSyncWanted(port)) startAutoSync();

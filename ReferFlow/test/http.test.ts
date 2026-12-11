@@ -9,7 +9,7 @@ import "./offline.js";
 const home = mkdtempSync(join(tmpdir(), "oa-http-"));
 process.env.OPENAPPLY_HOME = home;
 const db = await import("../src/db.js");
-const { startServer, packFile } = await import("../src/server/http.js");
+const { resolveServerBind, startServer, packFile } = await import("../src/server/http.js");
 const { packDir } = await import("../src/paths.js");
 
 const ID = "greenhouse:acme:1";
@@ -715,5 +715,36 @@ test("GET /api/matches assessment consistency and unclipped UI assessment markup
     assert.ok(!/\.row\s+\.reasons\s*\{[^}]*mask-image:/.test(css), "ui/app.css must not apply horizontal fade mask to .row .reasons");
   } finally {
     await fake.close();
+  }
+});
+
+test("resolveServerBind supports Render/cloud PORT and HOST env while keeping 127.0.0.1:4646 default", async () => {
+  assert.deepEqual(resolveServerBind(undefined, {}), { port: 4646, host: "127.0.0.1" });
+  assert.deepEqual(resolveServerBind("5123", { PORT: "10000", RENDER: "true" }), { port: 5123, host: "0.0.0.0" });
+  assert.deepEqual(resolveServerBind(undefined, { PORT: "10000", RENDER: "true" }), { port: 10000, host: "0.0.0.0" });
+  assert.deepEqual(resolveServerBind(undefined, { OPENAPPLY_PORT: "4747", HOST: "0.0.0.0" }), { port: 4747, host: "0.0.0.0" });
+
+  const prevRenderHost = process.env.RENDER_EXTERNAL_HOSTNAME;
+  process.env.RENDER_EXTERNAL_HOSTNAME = "referflow-demo.onrender.com";
+  const srv = await startServer(0, { uiDir, host: "0.0.0.0" });
+  try {
+    const u = new URL(srv.url);
+    const send = (path: string, method: string, headers: Record<string, string>) => new Promise<number>((ok, fail) => {
+      const req = request({ host: u.hostname, port: u.port, path, method, headers }, res => { res.resume(); ok(res.statusCode!); });
+      req.on("error", fail);
+      req.end(method === "POST" ? "{}" : undefined);
+    });
+    assert.equal(await send("/", "GET", { host: "referflow-demo.onrender.com" }), 200);
+    assert.equal(await send(`/api/jobs/${enc(ID)}/save`, "POST", {
+      host: "referflow-demo.onrender.com", origin: "https://referflow-demo.onrender.com", "x-referflow": "1", "content-type": "application/json",
+    }), 200);
+    assert.equal(await send(`/api/jobs/${enc(ID)}/save`, "POST", {
+      host: "referflow-demo.onrender.com", origin: "https://evil.example", "x-referflow": "1", "content-type": "application/json",
+    }), 403);
+    assert.equal(await send("/", "GET", { host: "evil.example" }), 403);
+  } finally {
+    if (prevRenderHost === undefined) delete process.env.RENDER_EXTERNAL_HOSTNAME;
+    else process.env.RENDER_EXTERNAL_HOSTNAME = prevRenderHost;
+    await srv.close();
   }
 });

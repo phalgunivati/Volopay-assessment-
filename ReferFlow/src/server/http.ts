@@ -21,10 +21,25 @@ import type { ApplicationStatus, Job, JobFilters } from "../types.js";
 export interface ServerOptions {
   /** Static dashboard directory (default: <pkgRoot>/ui). */
   uiDir?: string;
+  /** Bind hostname (default: HOST env var, "0.0.0.0" on cloud platforms like Render, else "127.0.0.1"). */
+  host?: string;
+  /** Additional public Host / Origin hostnames allowed behind a reverse proxy (e.g. Render). */
+  allowedHosts?: string[];
   /** Module loader, overridable in tests to simulate missing modules. */
   importer?: (name: string) => Promise<any>;
   /** Spawn and engine stand-ins for the draft/fill runs (tests). */
   runDeps?: RunDeps;
+}
+
+/** Resolve HTTP bind port and host from CLI args and standard cloud/local environment variables. */
+export function resolveServerBind(
+  rawPort?: string | number,
+  env: NodeJS.ProcessEnv = process.env,
+): { port: number; host: string } {
+  const port = Number(rawPort) || Number(env.PORT) || Number(env.OPENAPPLY_PORT) || 4646;
+  const cloud = !!(env.RENDER || env.RAILWAY_ENVIRONMENT || env.FLY_APP_NAME);
+  const host = env.HOST?.trim() || (cloud ? "0.0.0.0" : "127.0.0.1");
+  return { port, host };
 }
 
 class HttpError extends Error {
@@ -114,6 +129,7 @@ export async function startServer(
   port = 4646, opts: ServerOptions = {},
 ): Promise<{ url: string; port: number; close(): Promise<void> }> {
   const uiDir = resolve(opts.uiDir ?? join(pkgRoot, "ui"));
+  const host = opts.host ?? resolveServerBind(port).host;
   const load = opts.importer ?? ((name: string) => import(name));
   let actualPort = port;
 
@@ -152,14 +168,36 @@ export async function startServer(
     return result;
   }
 
-  const allowedHosts = () => [`127.0.0.1:${actualPort}`, `localhost:${actualPort}`];
+  const localHosts = () => [`127.0.0.1:${actualPort}`, `localhost:${actualPort}`];
+  const publicHosts = () => {
+    const raw = [
+      ...(opts.allowedHosts ?? []),
+      ...(process.env.ALLOWED_HOSTS?.split(",") ?? []),
+      process.env.RENDER_EXTERNAL_HOSTNAME ?? "",
+      process.env.RAILWAY_PUBLIC_DOMAIN ?? "",
+      process.env.FLY_APP_NAME ? `${process.env.FLY_APP_NAME}.fly.dev` : "",
+    ];
+    return [...new Set(raw.map(s => s.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")).filter(Boolean))];
+  };
+  const isInternalProbeHost = (h: string) => {
+    if (host !== "0.0.0.0" && host !== "::") return false;
+    const m = h.match(/^(10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+|127\.0\.0\.1):(\d+)$/);
+    return !!m && Number(m[2]) === actualPort;
+  };
+  const hostAllowed = (h: string) =>
+    localHosts().includes(h) ||
+    publicHosts().some(p => h === p || h === `${p}:${actualPort}` || h === `${p}:443` || h === `${p}:80`) ||
+    isInternalProbeHost(h);
+  const originAllowed = (o: string) =>
+    localHosts().some(h => o === `http://${h}`) ||
+    publicHosts().some(p => o === `https://${p}` || o === `http://${p}` || o === `https://${p}:${actualPort}` || o === `http://${p}:${actualPort}`);
 
   function guard(req: IncomingMessage, mutating: boolean): void {
-    const host = req.headers.host;
-    if (host && !allowedHosts().includes(host)) throw new HttpError(403, "Bad Host header");
+    const reqHost = req.headers.host;
+    if (reqHost && !hostAllowed(reqHost)) throw new HttpError(403, "Bad Host header");
     if (!mutating) return;
     const origin = req.headers.origin;
-    if (origin && !allowedHosts().some(h => origin === `http://${h}`)) throw new HttpError(403, "Cross-origin request blocked");
+    if (origin && !originAllowed(origin)) throw new HttpError(403, "Cross-origin request blocked");
     if (req.headers["x-referflow"] !== "1" && req.headers["x-openapply"] !== "1") throw new HttpError(403, "Missing X-ReferFlow header");
   }
 
@@ -472,11 +510,12 @@ export async function startServer(
 
   await new Promise<void>((ok, fail) => {
     server.once("error", fail);
-    server.listen(port, "127.0.0.1", () => ok());
+    server.listen(port, host, () => ok());
   });
   actualPort = (server.address() as AddressInfo).port;
+  const connectHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
   return {
-    url: `http://127.0.0.1:${actualPort}`,
+    url: `http://${connectHost}:${actualPort}`,
     port: actualPort,
     close: () => new Promise<void>(ok => { server.close(() => ok()); server.closeAllConnections(); }),
   };
