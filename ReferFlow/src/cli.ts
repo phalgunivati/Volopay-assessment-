@@ -109,6 +109,8 @@ async function main() {
     }
     case "ui": {
       configureMarket();
+      const { ensureVolopayDemoSeed } = await import("./growth/volopay.js");
+      ensureVolopayDemoSeed();
       const { resolveServerBind, startServer } = await import("./server/http.js");
       const { port, host } = resolveServerBind(rest[0]);
       const s = await startServer(port, { host });

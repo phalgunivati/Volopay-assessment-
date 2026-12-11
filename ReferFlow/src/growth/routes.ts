@@ -19,7 +19,7 @@ import { GrowthFetchError } from "./http.js";
 import { createOutreachDraft, listOutreachDrafts } from "./outreach.js";
 import { listCompanySignals, reviewEvidenceStatus } from "./signals.js";
 import { listSources, registerSource } from "./sources.js";
-import { ensureVolopayCampaign } from "./volopay.js";
+import { ensureVolopayCampaign, ensureVolopayDemoSeed } from "./volopay.js";
 import type {
   EvidenceStatus,
   GrowthSourceType,
@@ -58,12 +58,16 @@ export async function handleGrowthRoute(ctx: RouteCtx): Promise<void> {
   try {
     // GET/POST /api/growth/campaigns
     if (sub === "campaigns" && !idStr) {
-      if (method === "GET") return send(res, 200, { campaigns: listCampaigns() });
+      if (method === "GET") {
+        ensureVolopayDemoSeed();
+        return send(res, 200, { campaigns: listCampaigns() });
+      }
       if (method === "POST") {
         const body = await readBody(req);
         if (body.preset === "volopay") {
+          const seeded = ensureVolopayDemoSeed();
           const out = ensureVolopayCampaign();
-          return send(res, out.created ? 201 : 200, out);
+          return send(res, out.created || seeded.seeded ? 201 : 200, out);
         }
         if (typeof body.slug !== "string" || typeof body.name !== "string") {
           throw httpError(400, "slug and name are required");

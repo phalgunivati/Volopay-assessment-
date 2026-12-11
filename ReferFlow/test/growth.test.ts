@@ -617,3 +617,36 @@ test("Phase 3 remediation: signals-v2 false-positive filtering, date states, COO
   const detB = gEngine.listRankedCompanies(campaign.id);
   assert.deepEqual(detA.map(x => x.score.totalScore), detB.map(x => x.score.totalScore));
 });
+
+test("ensureVolopayDemoSeed is gated behind cloud/demo env and idempotently seeds companies, scores, contacts, and drafts", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { ensureVolopayDemoSeed } = await import("../src/growth/volopay.js");
+  // Default env: strict no-op
+  assert.deepEqual(ensureVolopayDemoSeed({}), { seeded: false, companies: 0 });
+
+  // Cloud/demo env in a fresh isolated home (including when preset campaign already exists with 0 companies)
+  const freshHome = mkdtempSync(join(tmpdir(), "rf-seed-"));
+  const script = `
+    import assert from "node:assert/strict";
+    import { ensureVolopayCampaign, ensureVolopayDemoSeed } from "./src/growth/volopay.ts";
+    import { listRankedCompanies } from "./src/growth/engine.ts";
+    import { listOutreachDrafts } from "./src/growth/outreach.ts";
+    import { SCORING_VERSION_V2 } from "./src/growth/scoring.ts";
+    const { campaign } = ensureVolopayCampaign();
+    const s1 = ensureVolopayDemoSeed({ RENDER: "true" });
+    assert.equal(s1.seeded, true);
+    assert.equal(s1.campaignId, campaign.id);
+    assert.equal(s1.companies, 15);
+    const ranked = listRankedCompanies(campaign.id);
+    assert.equal(ranked.length, 15);
+    assert.ok(ranked.every(r => r.score.scoringVersion === SCORING_VERSION_V2));
+    assert.equal(listOutreachDrafts(campaign.id).length, 6);
+    const s2 = ensureVolopayDemoSeed({ RENDER: "true" });
+    assert.equal(s2.seeded, false);
+    assert.equal(s2.companies, 15);
+  `;
+  execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+    env: { ...process.env, OPENAPPLY_HOME: freshHome },
+    stdio: "pipe",
+  });
+});
